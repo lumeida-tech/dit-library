@@ -1,0 +1,4 @@
+# DVC ignore — fichiers exclus du tracking DVC
+__pycache__
+*.pyc
+.env

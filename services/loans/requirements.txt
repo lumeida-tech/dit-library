@@ -1,0 +1,15 @@
+litestar[standard,piccolo]
+pydantic
+pydantic-settings
+python-dotenv
+gunicorn
+uvicorn[standard]
+asyncpg
+python-jose[cryptography]
+httpx
+
+# Testing
+pytest
+pytest-asyncio
+anyio
+httpx

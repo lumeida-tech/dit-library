@@ -1,0 +1,32 @@
+stages:
+  preprocess:
+    cmd: python preprocess.py
+    deps:
+      - preprocess.py
+    params:
+      - params.yaml:
+          - preprocess.loans_url
+          - preprocess.books_url
+    outs:
+      - data/processed/matrix.csv
+
+  train:
+    cmd: python train.py
+    deps:
+      - train.py
+      - data/processed/matrix.csv
+    params:
+      - params.yaml:
+          - train.n_recommendations
+    outs:
+      - models/recommender.pkl
+
+  evaluate:
+    cmd: python evaluate.py
+    deps:
+      - evaluate.py
+      - models/recommender.pkl
+      - data/processed/matrix.csv
+    metrics:
+      - metrics/scores.json:
+          cache: false

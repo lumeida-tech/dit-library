@@ -1,0 +1,319 @@
+services:
+
+  # ────────────────────────────────────────────────
+  # Users service
+  # ────────────────────────────────────────────────
+
+  users-api-dev:
+    profiles: [dev]
+    build:
+      context: ./services/users
+    entrypoint: []
+    command: >
+      sh -c "python manage.py migrate --noinput &&
+             python manage.py runserver 0.0.0.0:8000"
+    volumes:
+      - ./services/users:/app
+    ports:
+      - "8001:8000"
+    environment:
+      DEBUG:             "true"
+      SECRET_KEY:        ${USERS_SECRET_KEY}
+      POSTGRES_HOST:     users-db
+      POSTGRES_DB:       ${USERS_POSTGRES_DB}
+      POSTGRES_USER:     ${USERS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${USERS_POSTGRES_PASSWORD}
+      ALLOWED_HOSTS:     "*"
+      ALLOWED_ORIGINS:   ${USERS_ALLOWED_ORIGINS:-http://localhost:3000}
+      ADMIN_EMAIL:       ${USERS_ADMIN_EMAIL}
+      ADMIN_PASSWORD:    ${USERS_ADMIN_PASSWORD}
+    depends_on:
+      users-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  users-api:
+    profiles: [prod]
+    build:
+      context: ./services/users
+    ports:
+      - "8001:8000"
+    environment:
+      DEBUG:             "false"
+      SECRET_KEY:        ${USERS_SECRET_KEY}
+      POSTGRES_HOST:     users-db
+      POSTGRES_DB:       ${USERS_POSTGRES_DB}
+      POSTGRES_USER:     ${USERS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${USERS_POSTGRES_PASSWORD}
+      ALLOWED_HOSTS:     ${USERS_ALLOWED_HOSTS:-*}
+      ALLOWED_ORIGINS:   ${USERS_ALLOWED_ORIGINS}
+      ADMIN_EMAIL:       ${USERS_ADMIN_EMAIL}
+      ADMIN_PASSWORD:    ${USERS_ADMIN_PASSWORD}
+    depends_on:
+      users-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  users-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       ${USERS_POSTGRES_DB}
+      POSTGRES_USER:     ${USERS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${USERS_POSTGRES_PASSWORD}
+    volumes:
+      - users_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USERS_POSTGRES_USER} -d ${USERS_POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ────────────────────────────────────────────────
+  # Books service
+  # ────────────────────────────────────────────────
+
+  books-api-dev:
+    profiles: [dev]
+    build:
+      context: ./services/books
+    entrypoint: []
+    command: litestar --app app:app run --reload --host 0.0.0.0 --port 8000
+    volumes:
+      - ./services/books:/app
+    ports:
+      - "8002:8000"
+    environment:
+      DEBUG:             "true"
+      SECRET_KEY:        ${USERS_SECRET_KEY}
+      POSTGRES_HOST:     books-db
+      POSTGRES_DB:       ${BOOKS_POSTGRES_DB}
+      POSTGRES_USER:     ${BOOKS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${BOOKS_POSTGRES_PASSWORD}
+      ALLOWED_ORIGINS:   ${BOOKS_ALLOWED_ORIGINS:-http://localhost:3000}
+      MINIO_ENDPOINT:    minio:9000
+      MINIO_ACCESS_KEY:  ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY:  ${MINIO_SECRET_KEY}
+      MINIO_BUCKET:      books
+      MINIO_PUBLIC_URL:  http://localhost:9000
+    depends_on:
+      books-db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    restart: unless-stopped
+
+  books-api:
+    profiles: [prod]
+    build:
+      context: ./services/books
+    ports:
+      - "8002:8000"
+    environment:
+      DEBUG:             "false"
+      SECRET_KEY:        ${USERS_SECRET_KEY}
+      POSTGRES_HOST:     books-db
+      POSTGRES_DB:       ${BOOKS_POSTGRES_DB}
+      POSTGRES_USER:     ${BOOKS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${BOOKS_POSTGRES_PASSWORD}
+      ALLOWED_ORIGINS:   ${BOOKS_ALLOWED_ORIGINS}
+      MINIO_ENDPOINT:    minio:9000
+      MINIO_ACCESS_KEY:  ${MINIO_ACCESS_KEY}
+      MINIO_SECRET_KEY:  ${MINIO_SECRET_KEY}
+      MINIO_BUCKET:      books
+      MINIO_PUBLIC_URL:  ${MINIO_PUBLIC_URL:-http://localhost:9000}
+    depends_on:
+      books-db:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    restart: unless-stopped
+
+  books-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       ${BOOKS_POSTGRES_DB}
+      POSTGRES_USER:     ${BOOKS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${BOOKS_POSTGRES_PASSWORD}
+    volumes:
+      - books_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${BOOKS_POSTGRES_USER} -d ${BOOKS_POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ────────────────────────────────────────────────
+  # Loans service
+  # ────────────────────────────────────────────────
+
+  loans-api-dev:
+    profiles: [dev]
+    build:
+      context: ./services/loans
+    entrypoint: []
+    command: litestar --app app:app run --reload --host 0.0.0.0 --port 8000
+    volumes:
+      - ./services/loans:/app
+    ports:
+      - "8003:8000"
+    environment:
+      DEBUG:              "true"
+      SECRET_KEY:         ${USERS_SECRET_KEY}
+      POSTGRES_HOST:      loans-db
+      POSTGRES_DB:        ${LOANS_POSTGRES_DB}
+      POSTGRES_USER:      ${LOANS_POSTGRES_USER}
+      POSTGRES_PASSWORD:  ${LOANS_POSTGRES_PASSWORD}
+      ALLOWED_ORIGINS:    ${LOANS_ALLOWED_ORIGINS:-http://localhost:3000}
+      USERS_SERVICE_URL:  http://users-api-dev:8000
+      BOOKS_SERVICE_URL:  http://books-api-dev:8000
+    depends_on:
+      loans-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  loans-api:
+    profiles: [prod]
+    build:
+      context: ./services/loans
+    ports:
+      - "8003:8000"
+    environment:
+      DEBUG:              "false"
+      SECRET_KEY:         ${USERS_SECRET_KEY}
+      POSTGRES_HOST:      loans-db
+      POSTGRES_DB:        ${LOANS_POSTGRES_DB}
+      POSTGRES_USER:      ${LOANS_POSTGRES_USER}
+      POSTGRES_PASSWORD:  ${LOANS_POSTGRES_PASSWORD}
+      ALLOWED_ORIGINS:    ${LOANS_ALLOWED_ORIGINS}
+      USERS_SERVICE_URL:  http://users-api:8000
+      BOOKS_SERVICE_URL:  http://books-api:8000
+    depends_on:
+      loans-db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  loans-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB:       ${LOANS_POSTGRES_DB}
+      POSTGRES_USER:     ${LOANS_POSTGRES_USER}
+      POSTGRES_PASSWORD: ${LOANS_POSTGRES_PASSWORD}
+    volumes:
+      - loans_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${LOANS_POSTGRES_USER} -d ${LOANS_POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ────────────────────────────────────────────────
+  # Recommendation service
+  # ────────────────────────────────────────────────
+
+  recommendation-api-dev:
+    profiles: [dev]
+    build:
+      context: ./services/recommendation
+    command: uvicorn app:app --host 0.0.0.0 --port 8000 --reload
+    volumes:
+      - ./services/recommendation:/app
+      - ./ml/models:/models
+    ports:
+      - "8004:8000"
+    environment:
+      DEBUG:              "true"
+      SECRET_KEY:         ${USERS_SECRET_KEY}
+      ALLOWED_ORIGINS:    ${RECOMMENDATION_ALLOWED_ORIGINS:-http://localhost:3000}
+      LOANS_SERVICE_URL:  http://loans-api-dev:8000
+      BOOKS_SERVICE_URL:  http://books-api-dev:8000
+      N_RECOMMENDATIONS:  5
+      MODEL_PATH:         /models/recommender.pkl
+    restart: unless-stopped
+
+  recommendation-api:
+    profiles: [prod]
+    build:
+      context: ./services/recommendation
+    ports:
+      - "8004:8000"
+    volumes:
+      - ./ml/models:/models:ro
+    environment:
+      DEBUG:              "false"
+      SECRET_KEY:         ${USERS_SECRET_KEY}
+      ALLOWED_ORIGINS:    ${RECOMMENDATION_ALLOWED_ORIGINS}
+      LOANS_SERVICE_URL:  http://loans-api:8000
+      BOOKS_SERVICE_URL:  http://books-api:8000
+      N_RECOMMENDATIONS:  5
+      MODEL_PATH:         /models/recommender.pkl
+    restart: unless-stopped
+
+  # ────────────────────────────────────────────────
+  # Frontend
+  # ────────────────────────────────────────────────
+
+  frontend-dev:
+    profiles: [dev]
+    build:
+      context: ./services/frontend
+    command: bun --bun vite dev --host 0.0.0.0 --port 3000
+    volumes:
+      - ./services/frontend:/app
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    environment:
+      VITE_APP_URL:               http://localhost:3000
+      VITE_APP_NAME:              DIT Library
+      VITE_USERS_API_URL:         http://localhost:8001
+      VITE_BOOKS_API_URL:         http://localhost:8002
+      VITE_LOANS_API_URL:         http://localhost:8003
+      VITE_RECOMMENDATION_API_URL: http://localhost:8004
+    restart: unless-stopped
+
+  frontend:
+    profiles: [prod]
+    build:
+      context: ./services/frontend
+      args:
+        VITE_APP_URL:                  ${FRONTEND_APP_URL:-http://localhost:3000}
+        VITE_APP_NAME:                 DIT Library
+        VITE_USERS_API_URL_PROD:       http://users-api:8000
+        VITE_BOOKS_API_URL_PROD:       http://books-api:8000
+        VITE_LOANS_API_URL_PROD:       http://loans-api:8000
+        VITE_RECOMMENDATION_API_URL_PROD: http://recommendation-api:8000
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+
+  # ────────────────────────────────────────────────
+  # Outils partagés
+  # ────────────────────────────────────────────────
+
+  minio:
+    image: minio/minio
+    command: server /data --console-address ":9001"
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER:     ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
+    volumes:
+      - minio_data:/data
+    restart: unless-stopped
+
+  adminer:
+    image: adminer
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+
+volumes:
+  users_db_data:
+  books_db_data:
+  loans_db_data:
+  minio_data:

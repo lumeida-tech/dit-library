@@ -1,0 +1,18 @@
+fastapi[standard]
+scalar-fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+python-dotenv
+python-jose[cryptography]
+httpx
+scikit-learn
+numpy
+pandas
+joblib
+dvc
+
+# Testing
+pytest
+pytest-asyncio
+httpx

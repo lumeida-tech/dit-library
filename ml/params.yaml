@@ -1,0 +1,6 @@
+preprocess:
+  loans_url: http://loans-api:8000
+  books_url: http://books-api:8000
+
+train:
+  n_recommendations: 5
